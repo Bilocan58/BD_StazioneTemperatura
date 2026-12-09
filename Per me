@@ -1,5 +1,11 @@
-Questo codice che troviamo qui sotto rappresenta un Esp32 che si connette al wifi e crea il sito per mostrare la tempratura.
+Questo codice che troviamo qui sotto rappresenta un Esp32-c3 che si connette al wifi e crea il sito per mostrare la tempratura.
 E una cosa aggiuntiva e che se il microcontrollore non riesce a connettersi apre un led e se si e connesso allora rimane chiuso.
+
+Librerie da installare a parte (da Strumenti → Gestisci librerie, o Sketch → Include libreria → Gestisci librerie):
+
+OneWire: gestisce il protocollo 1-Wire, cioè il modo in cui l'ESP32 parla con il sensore usando un solo filo per i dati.
+DallasTemperature: lavora sopra OneWire e permette di chiedere la temperatura al DS18B20 con comandi semplici, come requestTemperatures() e getTempCByIndex(0).
+
 Ecco il codice:
 #include <WiFi.h>
 #include <WebServer.h>
@@ -8,8 +14,8 @@ Ecco il codice:
 #include <DallasTemperature.h>
 
 // ====== CONFIGURA QUI ======
-const char* WIFI_SSID     = "NomeWifi";
-const char* WIFI_PASSWORD = "WifiPassword";
+const char* WIFI_SSID     = "NOME_WIFI";
+const char* WIFI_PASSWORD = "PASSWORD_WIFI";
 // ===========================
 
 #define ONE_WIRE_BUS 1   // pin dati del DS18B20 (ESP32-C3)
@@ -49,6 +55,9 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.4);
     width: min(92vw, 420px);
   }
+  .clock { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid #334155; }
+  .clock .time { font-size: 2.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .clock .date { font-size: .95rem; color: var(--muted); margin-top: 4px; text-transform: capitalize; }
   h1 { font-size: 1.1rem; font-weight: 500; color: var(--muted); margin: 0 0 16px; letter-spacing: .05em; text-transform: uppercase; }
   .temp { font-size: 5rem; font-weight: 700; line-height: 1; color: var(--accent); transition: color .5s; }
   .temp small { font-size: 2rem; font-weight: 500; color: var(--muted); }
@@ -62,6 +71,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </head>
 <body>
   <div class="card">
+    <div class="clock">
+      <div class="time" id="time">--:--:--</div>
+      <div class="date" id="date">--</div>
+    </div>
     <h1>Temperatura attuale</h1>
     <div class="temp" id="temp">--<small>&deg;C</small></div>
     <div class="status"><span class="dot err" id="dot"></span><span id="msg">In attesa dei dati...</span></div>
@@ -75,6 +88,19 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
   const dot = document.getElementById('dot');
   const msg = document.getElementById('msg');
 
+  // Orologio: usa l'ora dell'ESP32 (NTP) se disponibile, altrimenti quella del browser
+  let clockOffset = null;   // differenza in ms tra ESP32 e browser
+  function tickClock() {
+    const now = new Date(Date.now() + (clockOffset || 0));
+    document.getElementById('time').textContent =
+      now.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome' });
+    document.getElementById('date').textContent =
+      now.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome',
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  setInterval(tickClock, 1000);
+  tickClock();
+
   function colorFor(t) {
     if (t < 10) return '#60a5fa';
     if (t < 20) return '#38bdf8';
@@ -87,6 +113,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     try {
       const r = await fetch('/temp', { cache: 'no-store' });
       const d = await r.json();
+      if (d.ts > 0) clockOffset = d.ts * 1000 - Date.now();
       if (d.ok) {
         tempEl.innerHTML = d.temp.toFixed(1) + '<small>&deg;C</small>';
         tempEl.style.color = colorFor(d.temp);
@@ -114,13 +141,18 @@ void handleRoot() {
 }
 
 void handleTemp() {
+  // Ora attuale (secondi dal 1970); 0 se l'ora non è ancora stata sincronizzata
+  time_t nowTs = time(nullptr);
+  long ts = (nowTs > 1700000000) ? (long)nowTs : 0;
+
   String json;
   if (sensorOk) {
     json = "{\"ok\":true,\"temp\":" + String(lastTemp, 2) +
            ",\"min\":" + String(minTemp, 2) +
-           ",\"max\":" + String(maxTemp, 2) + "}";
+           ",\"max\":" + String(maxTemp, 2) +
+           ",\"ts\":" + String(ts) + "}";
   } else {
-    json = "{\"ok\":false}";
+    json = "{\"ok\":false,\"ts\":" + String(ts) + "}";
   }
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", json);
@@ -169,6 +201,9 @@ void setup() {
     Serial.print(".");
   }
   digitalWrite(LED_WIFI, LOW);    // connesso: LED spento
+
+  // Sincronizza data e ora via internet (fuso orario Italia, con ora legale)
+  configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
   Serial.println();
   Serial.print("Connesso! Apri nel browser: http://");
   Serial.println(WiFi.localIP());
