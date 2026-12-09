@@ -42,3 +42,6 @@ void loop() {
   }
   delay(1000);
 }
+
+
+Noi nel nostro codice normale abbiamo usato un SNTP
