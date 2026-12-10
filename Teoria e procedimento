@@ -1,16 +1,19 @@
-Prima di iniziare si va a installare su arduino ide le librerie neccessari, nel nostro caso sono:OneWire.h,DallasTemperature.h.
-Per costruire il circuito, colleghiamo il sensore di temperatura (Ds18b20) al microcontrollore (esp32 c3) coi vari collegamenti a 3v3, Gnd.
-Collegato una volta sul pc, e caricato il codice del sensore, andando su serial monitor possiamo visualizzare la temperatura attuale del nostro ambiente.
-E andando avanti siamo andati e abbiamo creato il sito ma una cosa importante e che qusto sito e locale quindi solo se i due dispositivi (pc e esp32) sono collegati
-funziona se no no, nel sito si mostra la temperatura.
-
-1. Obiettivo del progetto
-
-Abbiamo costruito un termometro con pagina web su una scheda ESP32-C3. L'ESP32 legge la temperatura con un sensore DS18B20, si collega al WiFi e crea un piccolo sito che si apre dal browser di un telefono o PC sulla stessa rete. 
-Il sito mostra temperatura, minima e massima, ora e data. Un LED sulla breadboard indica se l'ESP32 è collegato al WiFi.
-
-2. Componenti
-ESP32-C3: microcontrollore con WiFi (2,4 GHz) e Bluetooth integrati, che funziona a 3,3 V. Abbiamo cambiato scheda perché prima usavamo un ESP32 DevKit V1.
-DS18B20: sensore di temperatura digitale. Misura da -55 a +125 °C e con la risoluzione standard (12 bit) distingue passi di 0,0625 °C.
-LED + resistenza da 220 Ω: indicatore dello stato del WiFi.
-Breadboard e cavetti: per collegare tutto senza saldare.
+Il nostro progetto è un termometro con pagina web, realizzato con una scheda ESP32-C3.
+L'ESP32 legge la temperatura con un sensore digitale, il DS18B20, si collega al WiFi e crea un piccolo sito che si apre dal browser di un telefono o di un PC.
+Il sito mostra la temperatura attuale, la minima e la massima registrate, e l'ora e la data. 
+Sulla breadboard c'è anche un LED che ci dice se la scheda è collegata al WiFi: è acceso quando non è connessa e spento quando lo è.
+Per prima cosa abbiamo installato in Arduino IDE le librerie OneWire e DallasTemperature, che servono a dialogare con il sensore.
+Le altre, come WiFi e WebServer, sono già incluse nel pacchetto della scheda ESP32.
+Poi abbiamo costruito il circuito. Il sensore ha tre pin: GND e VCC, che colleghiamo a GND e 3,3 V, e il pin dati, collegato al GPIO 1.
+Il sensore comunica con il protocollo 1-Wire, cioè con un solo filo per i dati, che ha bisogno di una resistenza di pull-up da 4,7 kΩ, già presente nel nostro modulo.
+Per riconoscere i pin del componente abbiamo usato il multimetro in modalità continuità, che emette un suono quando due punti sono collegati.
+Il LED è collegato al GPIO 2 tramite una resistenza da 220 Ω, che serve a limitare la corrente: con la legge di Ohm si ottengono circa 6 milliampere, un valore sicuro.
+Prima di usare la C3 avevamo un ESP32 DevKit V1, e per cambiare scheda è bastato modificare i pin nel codice.
+Il programma ha due funzioni principali: setup(), che parte una sola volta e configura sensore, WiFi, ora e server, e loop(), che si ripete e coordina tutto.
+Il codice è diviso in funzioni con un compito preciso, come updateSensor() per leggere la temperatura, handleRoot() per inviare la pagina e handleTemp() per inviare i dati.
+Abbiamo evitato il delay() e usato millis(), così il server non si blocca mentre il sensore misura.
+Il sito funziona con il modello client-server: l'ESP32 è il server e il browser il client. Si accede scrivendo l'indirizzo IP della scheda, che si legge nel Serial Monitor.
+La pagina, ogni due secondi, chiede i dati in formato JSON e si aggiorna senza ricaricarsi. Il sito è locale, quindi funziona solo se PC e ESP32 sono sulla stessa rete WiFi.
+Per data e ora abbiamo usato l'NTP: l'ESP32 non ha un orologio con batteria, quindi appena si collega chiede l'ora a internet. Manda alla pagina un timestamp,
+cioè i secondi trascorsi dal 1° gennaio 1970, e la pagina lo converte in ora italiana, con l'ora legale. Per questo serve una rete con accesso a internet.
+In futuro si potrebbe aggiungere un grafico con lo storico delle temperature, un allarme oltre una soglia, o un modulo RTC con batteria per avere l'ora anche senza internet
