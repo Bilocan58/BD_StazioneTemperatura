@@ -1,7 +1,7 @@
 Codice Integrato Completo
 In questo sketch finale:
 
-L'ESP32 si connette al Wi-Fi e scarica l'ora esatta dal server NTP.
+L'ESP32 si connette al Wi-Fi e scarica l'ora esatta dal server SNTP.
 
 L'ora NTP noi lo abbiamo preso grazie a un SNTP cioe da internet, e se non ce internet lo prende dal dispositivo collegato.
 
