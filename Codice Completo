@@ -7,6 +7,8 @@ L'ora NTP noi lo abbiamo preso grazie a un SNTP cioe da internet, e se non ce in
 
 Viene letta la temperatura dal sensore DS18B20 e stampata a schermo insieme al timestamp.
 
+Il sito è http://termometro.local
+
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
